@@ -3,7 +3,7 @@
   "name": "ChatGPT Chat Capture",
   "version": "0.1.0",
   "description": "Capture ChatGPT prompts and list them in a side panel.",
-  "permissions": ["storage", "sidePanel"],
+  "permissions": ["storage", "sidePanel", "tabs"],
   "host_permissions": ["https://chatgpt.com/*"],
   "content_scripts": [
     {

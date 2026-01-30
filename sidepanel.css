@@ -11,6 +11,7 @@ body { margin: 0; font-family: system-ui; background: #111; color: #ddd; height:
 .danger { border-color: #5a2a2a; }
 
 .list { display: flex; flex-direction: column; gap: 8px; overflow: auto; padding-right: 6px; }
+.item-container { display: flex; flex-direction: column; gap: 0; }
 .item {
   padding: 12px 12px;
   border-radius: 14px;
@@ -20,9 +21,36 @@ body { margin: 0; font-family: system-ui; background: #111; color: #ddd; height:
   font-size: 18px;
   line-height: 1.2;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .item:hover { background: #232323; }
 .item.active { background: #2a2a2a; }
+
+.item-title {
+  flex: 1;
+  cursor: pointer;
+}
+
+.expand-btn {
+  cursor: pointer;
+  font-size: 12px;
+  color: #999;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s;
+  user-select: none;
+  flex-shrink: 0;
+}
+.expand-btn:hover {
+  background: #2a2a2a;
+  color: #ddd;
+}
+.expand-btn.expanded {
+  color: #bbb;
+}
 
 .detail {
   margin-top: 10px;

@@ -112,5 +112,108 @@ function hookSendButtonClickOnly() {
   );
 }
 
+// 查找包含特定文本的对话框并滚动到它
+function findAndScrollToPrompt(content) {
+  if (!content) return false;
+  
+  const normalizedContent = normalizeText(content);
+  if (!normalizedContent) return false;
+  
+  // 计算相似度的辅助函数
+  function calculateSimilarity(text1, text2) {
+    const longer = text1.length > text2.length ? text1 : text2;
+    const shorter = text1.length > text2.length ? text2 : text1;
+    if (longer.length === 0) return 1.0;
+    // 简单的包含度计算
+    if (longer.includes(shorter)) {
+      return shorter.length / longer.length;
+    }
+    return 0;
+  }
+  
+  let bestMatch = null;
+  let bestScore = 0;
+  
+  // 方法1: 优先查找用户消息（最准确）
+  const userMessages = document.querySelectorAll('[data-message-author-role="user"]');
+  for (const msg of userMessages) {
+    const text = normalizeText(msg.innerText || msg.textContent || '');
+    if (text.length === 0) continue;
+    
+    const similarity = calculateSimilarity(normalizedContent, text);
+    // 如果完全匹配或高度相似
+    if (similarity > 0.7 || text.includes(normalizedContent) || normalizedContent.includes(text)) {
+      if (similarity > bestScore) {
+        bestScore = similarity;
+        bestMatch = msg;
+      }
+    }
+  }
+  
+  // 方法2: 如果没找到用户消息，查找所有可能包含文本的元素
+  if (!bestMatch) {
+    // 查找包含完整文本或大部分文本的元素
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+      null,
+      false
+    );
+    
+    let node;
+    while (node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      
+      const text = normalizeText(parent.innerText || parent.textContent || '');
+      if (text.length === 0) continue;
+      
+      const similarity = calculateSimilarity(normalizedContent, text);
+      if (similarity > 0.6 || text.includes(normalizedContent)) {
+        // 向上查找对话框容器
+        const container = parent.closest('[data-message-author-role="user"]') ||
+                         parent.closest('[class*="group"]') ||
+                         parent.closest('[class*="Message"]') ||
+                         parent;
+        
+        if (container && similarity > bestScore) {
+          bestScore = similarity;
+          bestMatch = container;
+        }
+      }
+    }
+  }
+  
+  if (bestMatch) {
+    // 滚动到目标元素
+    bestMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    
+    // 高亮显示
+    const originalOutline = bestMatch.style.outline;
+    const originalOutlineOffset = bestMatch.style.outlineOffset;
+    bestMatch.style.outline = '2px solid #10a37f';
+    bestMatch.style.outlineOffset = '2px';
+    bestMatch.style.transition = 'outline 0.3s ease';
+    
+    setTimeout(() => {
+      bestMatch.style.outline = originalOutline;
+      bestMatch.style.outlineOffset = originalOutlineOffset;
+    }, 2000);
+    
+    return true;
+  }
+  
+  return false;
+}
+
+// 监听来自侧边栏的消息
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "navigateToPrompt") {
+    const found = findAndScrollToPrompt(request.content);
+    sendResponse({ success: found });
+  }
+  return true; // 保持消息通道开放
+});
+
 console.log("[CaptureExt] injected:", location.href);
 hookSendButtonClickOnly();
