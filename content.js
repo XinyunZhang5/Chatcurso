@@ -1,49 +1,61 @@
 const STORAGE_KEY = "captured_prompts_v1";
 const MAX_ITEMS = 300;
 
+// -------------------- utils --------------------
 function normalizeText(s) {
   return (s || "").replace(/\s+/g, " ").trim();
 }
 
-function makeTitle(s) {
+// 英文：20 words；中文（无空格）：20 chars
+function makePreview(s, n = 15) {
   const t = normalizeText(s);
-  return t.slice(0, 40) || "Untitled";
+  if (!t) return "Untitled";
+
+  if (t.includes(" ")) {
+    const words = t.split(" ").filter(Boolean);
+    return words.slice(0, n).join(" ");
+  }
+  return t.slice(0, n);
 }
 
-function findComposerRoot() {
-  // ChatGPT 输入区常见为 contenteditable
-  const ce = document.querySelector('[contenteditable="true"]');
-  if (ce) return ce;
-
-  // 兜底：textarea
-  const ta = document.querySelector("textarea");
-  if (ta) return ta;
-
-  return null;
+// 从 user message 节点里尽量拿到纯文本（优先 bubble）
+function extractUserText(userNode) {
+  if (!userNode) return "";
+  const bubble = userNode.querySelector(".whitespace-pre-wrap");
+  const text = bubble?.innerText || userNode.innerText || userNode.textContent || "";
+  return normalizeText(text);
 }
 
-function readComposerText() {
-  const root = findComposerRoot();
-  if (!root) return "";
-
-  if (root.tagName === "TEXTAREA") return root.value || "";
-  return root.innerText || "";
+// 给 userNode 提取一个稳定一点的标识（ChatGPT 通常有 data-message-id）
+function extractMessageId(userNode) {
+  return userNode?.getAttribute?.("data-message-id") || "";
 }
 
-async function addPrompt(raw) {
-  const content = normalizeText(raw);
+async function addItemFromUserNode(userNode) {
+  const content = extractUserText(userNode);
   if (!content) return;
+
+  const msgId = extractMessageId(userNode);
 
   const item = {
     id: crypto.randomUUID(),
-    title: makeTitle(content),
+    title: makePreview(content, 20),
     content,
     ts: Date.now(),
-    url: location.href
+    url: location.href,
+    // 用于回跳定位（如果拿得到就更稳）
+    msgId
   };
 
   const data = await chrome.storage.local.get(STORAGE_KEY);
   const list = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
+
+  // 去重：同内容短时间内只记一次（Observer 有时会重复触发）
+  const last = list[0];
+  if (last && last.content === item.content && (item.ts - last.ts) < 1500) return;
+
+  // 去重：如果 msgId 一样，也不要重复记
+  if (item.msgId && list.some(x => x.msgId === item.msgId)) return;
 
   list.unshift(item);
   if (list.length > MAX_ITEMS) list.length = MAX_ITEMS;
@@ -51,169 +63,158 @@ async function addPrompt(raw) {
   await chrome.storage.local.set({ [STORAGE_KEY]: list });
 }
 
-// 只认“真正的发送按钮”
-// 1) aria-label 含 send / 发送
-// 2) data-testid 含 send
-// 3) button[type=submit] 且位于输入框附近
-function isSendButton(btn) {
-  if (!btn) return false;
-  if (btn.disabled) return false;
+// -------------------- capture logic --------------------
+// 观察 DOM：只要新增了 data-message-author-role="user" 的节点，就存
+function startObserveUserMessages() {
+  const seen = new WeakSet();
 
-  // 精确命中 ChatGPT Send 按钮
-  if (btn.getAttribute("data-testid") === "send-button") return true;
-  if (btn.id === "composer-submit-button") return true;
+  const obs = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (!(node instanceof HTMLElement)) continue;
 
-  return false;
-}
+        // 1) node 本身就是 user message
+        if (node.matches?.('[data-message-author-role="user"]')) {
+          if (seen.has(node)) continue;
+          seen.add(node);
+          addItemFromUserNode(node);
+          continue;
+        }
 
+        // 2) node 内包含多个 user message
+        const users = node.querySelectorAll?.('[data-message-author-role="user"]');
+        if (!users || users.length === 0) continue;
 
-function isNearComposer(btn) {
-  const root = findComposerRoot();
-  if (!root) return false;
-
-  const form = btn.closest("form");
-  return !!(form && form.contains(root));
-}
-
-
-// 防止一次点击导致重复写入（某些情况下 click + 内部 handler 会触发多次）
-let lastCapture = { ts: 0, content: "" };
-
-function shouldDedup(content) {
-  const t = Date.now();
-  if (t - lastCapture.ts < 800 && content === lastCapture.content) return true;
-  lastCapture = { ts: t, content };
-  return false;
-}
-
-function hookSendButtonClickOnly() {
-  document.addEventListener(
-    "click",
-    (e) => {
-      const btn = e.target?.closest?.("button");
-      if (!btn) return;
-
-      if (!isSendButton(btn)) return;
-      console.log("[CaptureExt] send clicked", btn.id, btn.getAttribute("data-testid"));
-
-      if (!isNearComposer(btn)) return;
-
-      const text = readComposerText();
-      console.log("[CaptureExt] captured text", JSON.stringify(readComposerText()));
-
-      const content = normalizeText(text);
-      if (!content) return;
-      if (shouldDedup(content)) return;
-
-      // 用 setTimeout(0) 把写入放到点击事件尾部，避免与页面内部处理抢时序
-      setTimeout(() => addPrompt(content), 0);
-    },
-    true
-  );
-}
-
-// 查找包含特定文本的对话框并滚动到它
-function findAndScrollToPrompt(content) {
-  if (!content) return false;
-  
-  const normalizedContent = normalizeText(content);
-  if (!normalizedContent) return false;
-  
-  // 计算相似度的辅助函数
-  function calculateSimilarity(text1, text2) {
-    const longer = text1.length > text2.length ? text1 : text2;
-    const shorter = text1.length > text2.length ? text2 : text1;
-    if (longer.length === 0) return 1.0;
-    // 简单的包含度计算
-    if (longer.includes(shorter)) {
-      return shorter.length / longer.length;
-    }
-    return 0;
-  }
-  
-  let bestMatch = null;
-  let bestScore = 0;
-  
-  // 方法1: 优先查找用户消息（最准确）
-  const userMessages = document.querySelectorAll('[data-message-author-role="user"]');
-  for (const msg of userMessages) {
-    const text = normalizeText(msg.innerText || msg.textContent || '');
-    if (text.length === 0) continue;
-    
-    const similarity = calculateSimilarity(normalizedContent, text);
-    // 如果完全匹配或高度相似
-    if (similarity > 0.7 || text.includes(normalizedContent) || normalizedContent.includes(text)) {
-      if (similarity > bestScore) {
-        bestScore = similarity;
-        bestMatch = msg;
-      }
-    }
-  }
-  
-  // 方法2: 如果没找到用户消息，查找所有可能包含文本的元素
-  if (!bestMatch) {
-    // 查找包含完整文本或大部分文本的元素
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-      null,
-      false
-    );
-    
-    let node;
-    while (node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!parent) continue;
-      
-      const text = normalizeText(parent.innerText || parent.textContent || '');
-      if (text.length === 0) continue;
-      
-      const similarity = calculateSimilarity(normalizedContent, text);
-      if (similarity > 0.6 || text.includes(normalizedContent)) {
-        // 向上查找对话框容器
-        const container = parent.closest('[data-message-author-role="user"]') ||
-                         parent.closest('[class*="group"]') ||
-                         parent.closest('[class*="Message"]') ||
-                         parent;
-        
-        if (container && similarity > bestScore) {
-          bestScore = similarity;
-          bestMatch = container;
+        for (const u of users) {
+          if (seen.has(u)) continue;
+          seen.add(u);
+          addItemFromUserNode(u);
         }
       }
     }
+  });
+
+  // 先抓一次当前页面已存在的 user messages（防止刷新后不新增就不记录）
+  // 你要不要“只记录新发的”可以把这段删掉；我默认保留，方便第一次打开就有列表
+  const existing = document.querySelectorAll('[data-message-author-role="user"]');
+  for (const u of existing) {
+    // 只抓最近的一小部分，避免第一次进来塞爆（比如最近 30 条）
+    // 你想全抓就去掉 slice 限制
   }
-  
-  if (bestMatch) {
-    // 滚动到目标元素
-    bestMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    
-    // 高亮显示
-    const originalOutline = bestMatch.style.outline;
-    const originalOutlineOffset = bestMatch.style.outlineOffset;
-    bestMatch.style.outline = '2px solid #10a37f';
-    bestMatch.style.outlineOffset = '2px';
-    bestMatch.style.transition = 'outline 0.3s ease';
-    
-    setTimeout(() => {
-      bestMatch.style.outline = originalOutline;
-      bestMatch.style.outlineOffset = originalOutlineOffset;
-    }, 2000);
-    
-    return true;
-  }
-  
-  return false;
+  const recent = Array.from(existing).slice(-30);
+  recent.forEach(u => {
+    if (seen.has(u)) return;
+    seen.add(u);
+    addItemFromUserNode(u);
+  });
+
+  obs.observe(document.body, { childList: true, subtree: true });
 }
 
-// 监听来自侧边栏的消息
+// -------------------- navigation / highlight --------------------
+function highlightNode(node) {
+  if (!node) return;
+  const origOutline = node.style.outline;
+  const origOffset = node.style.outlineOffset;
+
+  node.style.outline = "2px solid #10a37f";
+  node.style.outlineOffset = "2px";
+  node.style.transition = "outline 0.2s ease";
+
+  setTimeout(() => {
+    node.style.outline = origOutline;
+    node.style.outlineOffset = origOffset;
+  }, 2000);
+}
+
+function findUserMessageNodeByMsgId(msgId) {
+  if (!msgId) return null;
+  return document.querySelector(`[data-message-author-role="user"][data-message-id="${CSS.escape(msgId)}"]`);
+}
+
+function findUserMessageNodeByText(content) {
+  const target = normalizeText(content);
+  if (!target) return null;
+
+  const nodes = document.querySelectorAll('[data-message-author-role="user"]');
+
+  // 简单匹配：包含关系优先，其次相似度（长度覆盖率）
+  let best = null;
+  let bestScore = 0;
+
+  const scoreFn = (a, b) => {
+    const longer = a.length >= b.length ? a : b;
+    const shorter = a.length >= b.length ? b : a;
+    if (!longer.length) return 1;
+    if (longer.includes(shorter)) return shorter.length / longer.length;
+    return 0;
+  };
+
+  for (const n of nodes) {
+    const text = extractUserText(n);
+    if (!text) continue;
+
+    if (text.includes(target) || target.includes(text)) {
+      const s = scoreFn(text, target);
+      if (s > bestScore) { bestScore = s; best = n; }
+      continue;
+    }
+
+    const s = scoreFn(text, target);
+    if (s > 0.75 && s > bestScore) { bestScore = s; best = n; }
+  }
+
+  return best;
+}
+
+function scrollToUserMessage({ msgId, content }) {
+  let node = null;
+
+  if (msgId) node = findUserMessageNodeByMsgId(msgId);
+  if (!node && content) node = findUserMessageNodeByText(content);
+
+  if (!node) return false;
+
+  node.scrollIntoView({ behavior: "smooth", block: "start" });
+  highlightNode(node);
+  return true;
+}
+
+
+
+
+function scrollToConversationTop() {
+  // 先把页面滚到最顶部（兜底）
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  // 再尝试更精准：滚到第一个 turn（更像“回到这段 chat 的开头”）
+  const firstTurn =
+    document.querySelector('[data-testid^="conversation-turn-"]') ||
+    document.querySelector('[data-message-author-role="user"]');
+
+  if (firstTurn) {
+    firstTurn.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  }
+  return true; // 顶部滚动已执行
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "navigateToPrompt") {
-    const found = findAndScrollToPrompt(request.content);
-    sendResponse({ success: found });
+    const ok = scrollToUserMessage({ msgId: request.msgId, content: request.content });
+    sendResponse({ success: ok });
+    return true;
   }
-  return true; // 保持消息通道开放
+
+  if (request.action === "navigateToPrompt") {
+    const ok = scrollToConversationTop();
+    sendResponse({ success: ok });
+    return true;
+  }
+
+  return false;
 });
 
-console.log("[CaptureExt] injected:", location.href);
-hookSendButtonClickOnly();
+// -------------------- init --------------------
+console.log("[Chatcurso] injected:", location.href);
+startObserveUserMessages();
