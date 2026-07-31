@@ -1,0 +1,279 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens.
+ *
+ * Colours are CSS custom properties rather than Tailwind `dark:` variants so a
+ * single `data-theme` attribute on <html> swaps the whole surface. With dozens
+ * of small components, pairing every utility with a dark variant is where theme
+ * bugs come from.
+ *
+ * The palette is seeded from the extension icon: warm ink and a single amber
+ * accent. Amber is the only accent in the product; roles, states, and emphasis
+ * are carried by weight, border, and spacing instead of by more hues.
+ *
+ * Radius scale, applied consistently: 12px panels, 9px cards and controls,
+ * 6px chips, full round for filter pills only.
+ */
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+
+  --radius-panel: 12px;
+  --radius-card: 9px;
+  --radius-chip: 6px;
+
+  /* No webfonts: the extension makes no network requests, by design. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+}
+
+:root,
+[data-theme='light'] {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --raised: #f2eee8;
+  --line: #e6dfd4;
+  --line-strong: #cdc3b4;
+  --ink: #211d26;
+  --muted: #675f6f;
+  --faint: #948d9d;
+  --accent: #9a6a22;
+  --accent-soft: rgb(154 106 34 / 0.11);
+  --accent-ink: #ffffff;
+  --danger: #a33b30;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #16131a;
+  --surface: #1e1a24;
+  --raised: #272130;
+  --line: #322c3c;
+  --line-strong: #473f55;
+  --ink: #f0ebe4;
+  --muted: #a89fb2;
+  --faint: #746d80;
+  --accent: #e5b567;
+  --accent-soft: rgb(229 181 103 / 0.14);
+  --accent-ink: #1b1720;
+  --danger: #e0897a;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Thin, theme-aware scrollbars: the default chrome is far too heavy in a
+     380px side panel. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-line);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 99px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--color-line-strong);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 12.5px;
+    font-weight: 550;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      transform 0.1s ease;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-raised);
+    border-color: var(--color-line-strong);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .btn-primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    filter: brightness(1.07);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--color-muted);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-raised);
+    border-color: transparent;
+    color: var(--color-ink);
+  }
+
+  .btn-icon {
+    padding: 6px;
+  }
+
+  .btn[data-active='true'] {
+    background: var(--color-accent-soft);
+    border-color: transparent;
+    color: var(--color-accent);
+  }
+
+  .field {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 13px;
+    font-family: inherit;
+    transition: border-color 0.14s ease;
+  }
+  .field::placeholder {
+    color: var(--color-faint);
+  }
+  .field:hover {
+    border-color: var(--color-line-strong);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-accent);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: var(--radius-chip);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition:
+      background-color 0.14s ease,
+      color 0.14s ease,
+      border-color 0.14s ease;
+  }
+  .pill:hover {
+    color: var(--color-ink);
+    border-color: var(--color-line-strong);
+  }
+  .pill[data-active='true'] {
+    background: var(--color-accent-soft);
+    border-color: transparent;
+    color: var(--color-accent);
+  }
+
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+
+  /* The reading surface: wider measure, larger type, real paragraph rhythm. */
+  .prose-note {
+    font-size: 14px;
+    line-height: 1.72;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .prose-note code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--color-raised);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
