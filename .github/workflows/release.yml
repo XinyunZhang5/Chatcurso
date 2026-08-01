@@ -1,0 +1,63 @@
+name: Release
+
+# Builds the extension and attaches a loadable zip to the release.
+#
+# Chrome has blocked installing extensions from outside the Web Store since
+# version 71, so this zip is not one click: it is unzip, then Load unpacked. The
+# alternative is a store listing, which is a separate decision with a fee and a
+# review queue.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # Never ship a build that does not typecheck or pass its tests.
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+
+      - name: Check the manifest version matches the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest=$(node -p "require('./dist/manifest.json').version")
+          if [ "$tag" != "$manifest" ]; then
+            echo "Tag $tag does not match manifest version $manifest." >&2
+            exit 1
+          fi
+
+      - name: Zip the build
+        run: |
+          cd dist
+          zip -r "../chatcurso-${GITHUB_REF_NAME}.zip" .
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: chatcurso-*.zip
+          generate_release_notes: true
+          body: |
+            ## Install
+
+            1. Download and unzip `chatcurso-${{ github.ref_name }}.zip`.
+            2. Open `chrome://extensions` and turn on Developer mode.
+            3. Choose **Load unpacked** and select the unzipped folder.
+
+            Chrome blocks one click installs from outside the Web Store, so these
+            three steps are unavoidable until there is a store listing.
+
+            Try it first at https://xinyunzhang5.github.io/Chatcurso/

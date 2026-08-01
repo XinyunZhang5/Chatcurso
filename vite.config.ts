@@ -28,11 +28,6 @@ export default defineConfig({
         sidepanel: resolve(import.meta.dirname, 'sidepanel.html'),
         app: resolve(import.meta.dirname, 'app.html'),
         background: resolve(import.meta.dirname, 'src/background/index.ts'),
-        // Design harness with sample data, opt-in so it never ships in the
-        // extension bundle: CHATCURSO_PREVIEW=1 npm run build
-        ...(process.env.CHATCURSO_PREVIEW
-          ? { preview: resolve(import.meta.dirname, 'preview.html') }
-          : {}),
       },
       output: {
         // The manifest references background.js by name, so it must not be hashed.

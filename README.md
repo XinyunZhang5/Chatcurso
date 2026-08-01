@@ -5,12 +5,13 @@
 
 <div align="center">
 
-![Chrome](https://img.shields.io/badge/Chrome-Manifest_V3-14171A?style=flat-square&logo=googlechrome&logoColor=white)
-![Local only](https://img.shields.io/badge/storage-IndexedDB,_local_only-0E9384?style=flat-square)
-![No network](https://img.shields.io/badge/network_calls-zero-14171A?style=flat-square)
-![React](https://img.shields.io/badge/React_19-TypeScript-14171A?style=flat-square&logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/vitest-45_passing-14171A?style=flat-square&logo=vitest&logoColor=white)
-![MIT](https://img.shields.io/badge/License-MIT-14171A?style=flat-square)
+[![Live demo](https://img.shields.io/badge/live_demo-try_it_in_the_browser-9a6a22?style=flat-square)](https://xinyunzhang5.github.io/Chatcurso/)
+![Chrome](https://img.shields.io/badge/Chrome-Manifest_V3-211d26?style=flat-square&logo=googlechrome&logoColor=white)
+![Local only](https://img.shields.io/badge/storage-IndexedDB,_local_only-211d26?style=flat-square)
+![No network](https://img.shields.io/badge/network_calls-zero-211d26?style=flat-square)
+![React](https://img.shields.io/badge/React_19-TypeScript-211d26?style=flat-square&logo=react&logoColor=white)
+![Tests](https://img.shields.io/badge/vitest-45_passing-211d26?style=flat-square&logo=vitest&logoColor=white)
+![MIT](https://img.shields.io/badge/License-MIT-211d26?style=flat-square)
 
 </div>
 
@@ -18,6 +19,18 @@ You ask an AI something good, get a good answer, and never see it again. Chatcur
 thread, lets you clip anything else you read on the web, and turns both into review cards on an SM-2
 schedule. It is an extension, not a service: no account, no server, and no `fetch` to anywhere.
 Everything sits in IndexedDB on your own machine, which is also why it works with the network off.
+
+## Try it without installing anything
+
+**[xinyunzhang5.github.io/Chatcurso](https://xinyunzhang5.github.io/Chatcurso/)**
+
+That page is not a video or a set of screenshots. It is this extension, running in an ordinary tab
+with the `chrome.*` calls stubbed out and nothing else changed. Press send in the simulated chat page
+and watch the real side panel fill in beside it; select text to clip it; then scroll down and search,
+annotate, and review in the real notebook.
+
+Being able to do that is a side effect of the architecture. There is no backend to point a demo at,
+so the demo can be the product itself.
 
 ## How it works
 
@@ -31,20 +44,6 @@ finish streaming, then hands the entire conversation to the service worker, whic
 Re-sending everything is cheap, and it means an edited or regenerated answer corrects itself on the
 next pass instead of leaving a stale copy behind. Conversation ids are `${source}:${externalId}`, so
 two sites can never collide and re-capturing a thread updates it in place.
-
-## Screenshots
-
-<!-- SCREENSHOT SLOTS. Drop your own PNGs into docs/screenshots/ and swap each src below.
-     panel.png     the side panel beside a live ChatGPT or Claude thread
-     library.png   the notebook: library list plus the reader open on one thread
-     review.png    a review session, card face up, the four grade buttons visible
-     search.png    a search with filters on, results from more than one source -->
-
-| Side panel | The notebook |
-| :---: | :---: |
-| <img src="https://placehold.co/960x600/F2F4F2/14171A/png?text=Side+panel" alt="The side panel beside a live thread" width="100%"> | <img src="https://placehold.co/960x600/F2F4F2/14171A/png?text=Library+and+reader" alt="Library list with the reader open" width="100%"> |
-| **A review session** | **Search** |
-| <img src="https://placehold.co/960x600/F2F4F2/14171A/png?text=Review" alt="A card mid-review with the four grades" width="100%"> | <img src="https://placehold.co/960x600/F2F4F2/14171A/png?text=Search" alt="Filtered search across sources" width="100%"> |
 
 ## What it does
 
@@ -62,7 +61,10 @@ Anything captured by v0.1 is imported automatically the first time v0.2 runs.
 
 ## Install
 
-Not on the Chrome Web Store yet, so build it and load it unpacked:
+Not on the Chrome Web Store yet. Chrome has blocked installing extensions from outside the store
+since version 71, so there is no one click option from here, however the download is packaged: grab
+the zip from [the latest release](https://github.com/XinyunZhang5/Chatcurso/releases/latest) and
+unzip it, or build from source:
 
 ```bash
 git clone https://github.com/XinyunZhang5/Chatcurso.git
@@ -71,7 +73,8 @@ npm install
 npm run build          # writes dist/
 ```
 
-Then `chrome://extensions`, Developer mode, **Load unpacked**, and pick `dist/`.
+Either way, finish in the browser: open `chrome://extensions`, turn on Developer mode, choose
+**Load unpacked**, and pick the folder.
 
 Open the side panel from the toolbar icon, or the full notebook with `Alt+Shift+N`.
 
@@ -90,8 +93,9 @@ there.
 
 **Site adapters keep their selectors in one block.** These sites ship unannounced markup changes. Each
 adapter declares its selectors in a labelled list at the top of its file, so when capture breaks the
-fix is editing that list rather than reading the logic. `probe()` reports whether an adapter still
-recognises the page, so the extension can say so out loud instead of silently recording nothing.
+fix is editing that list rather than reading the logic. When an adapter stops matching anything on a
+page that clearly has messages, the content script names the file to edit in the page console rather
+than silently recording nothing.
 
 **Scheduling is arithmetic.** SM-2 over the grades you give yourself: ease clamped to 1.3 to 3.0, and
 a lapsed card returns in the same session rather than tomorrow. No model is involved, which is what
@@ -105,6 +109,7 @@ src/
   content/        per-site capture
     adapters/     chatgpt, claude, gemini, each with its selector block
   lib/            db (Dexie), store, search, tokenize, sm2, transfer, migrate, types
+  demo/           the public demo: chrome stub, sample corpus, landing page
   ui/
     sidepanel/    conversation list and search hits, beside the page
     app/          the notebook: library, reader, search, tags, clips, review, backup
@@ -116,9 +121,14 @@ scripts/build.mjs
 
 ```bash
 npm run dev        # watch build into dist/
+npm run demo       # the demo site on a dev server, with sample data
 npm run test       # vitest
-npm run check      # typecheck, then tests, then build
+npm run check      # typecheck, tests, extension build, demo build
 ```
+
+`npm run demo` doubles as the design harness. The `chrome.*` stub and the sample corpus live in
+`src/demo/`, so the side panel and the notebook can be worked on in a normal tab without reloading
+the extension or re-capturing real threads.
 
 The data-layer tests run against `fake-indexeddb` rather than a mocked database, so migrations,
 scheduling, tokenizing and store writes are exercised for real. Only the `chrome.*` surface is

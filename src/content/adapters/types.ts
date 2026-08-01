@@ -13,9 +13,9 @@ export interface RawTurn {
  *
  * These sites ship unannounced markup changes, so every adapter keeps its
  * selectors in one labelled block at the top of its file: when capture breaks,
- * the fix is editing that list, not reading the logic. `probe()` reports
- * whether the adapter still recognises the page so the content script can say
- * so out loud instead of silently recording nothing.
+ * the fix is editing that list, not reading the logic. When `readTurns` comes
+ * back empty on a page that should have messages, the content script says so in
+ * the console rather than silently recording nothing.
  */
 export interface SiteAdapter {
   id: SourceId
