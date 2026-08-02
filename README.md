@@ -22,15 +22,24 @@ Everything sits in IndexedDB on your own machine, which is also why it works wit
 
 ## Try it without installing anything
 
-**[xinyunzhang5.github.io/Chatcurso](https://xinyunzhang5.github.io/Chatcurso/)**
+### [xinyunzhang5.github.io/Chatcurso](https://xinyunzhang5.github.io/Chatcurso/)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/capture-dark.svg">
+  <img src="docs/capture-light.svg" alt="On the left, a simulated AI chat page with a send button. On the right, the Chatcurso side panel showing the captured thread broken into turns." width="100%">
+</picture>
 
 That page is not a video or a set of screenshots. It is this extension, running in an ordinary tab
-with the `chrome.*` calls stubbed out and nothing else changed. Press send in the simulated chat page
-and watch the real side panel fill in beside it; select text to clip it; then scroll down and search,
-annotate, and review in the real notebook.
+with the `chrome.*` calls stubbed out and nothing else changed. Press send in the simulated page and
+the panel beside it fills in, because that button runs the same `ingestConversation` the service
+worker runs. Select text to clip it, jump from a saved turn back to where it came from, then scroll
+down and search, annotate, and review in the real notebook.
 
-Being able to do that is a side effect of the architecture. There is no backend to point a demo at,
-so the demo can be the product itself.
+The simulated page borrows no layout or mark from ChatGPT, Claude, or Gemini, and says on its face
+that it is a stand-in. Everything to the right of it is the code that ships.
+
+Being able to demo this way is a side effect of the architecture. There is no backend to point a demo
+at, so the demo can be the product itself.
 
 ## How it works
 
@@ -114,7 +123,7 @@ src/
     sidepanel/    conversation list and search hits, beside the page
     app/          the notebook: library, reader, search, tags, clips, review, backup
 public/manifest.json
-scripts/build.mjs
+scripts/         build, icon and diagram generators
 ```
 
 ## Development
@@ -133,6 +142,10 @@ the extension or re-capturing real threads.
 The data-layer tests run against `fake-indexeddb` rather than a mocked database, so migrations,
 scheduling, tokenizing and store writes are exercised for real. Only the `chrome.*` surface is
 stubbed. 45 tests across 4 files.
+
+The README artwork is generated, not drawn: `npm run diagram` and `npm run icons` re-emit the SVGs
+and the PNG icons from the palette in `src/ui/theme.css`, so a colour change is one edit rather than
+a hunt through coordinates.
 
 ## Permissions
 
