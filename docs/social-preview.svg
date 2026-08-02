@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Chatcurso: everything you learned from an AI, still there in a month.">
+  <defs>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="13" cy="13" r="1.5" fill="#ffffff" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="640" fill="#16131a"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <g font-family="'Helvetica Neue', 'Segoe UI', Helvetica, Arial, sans-serif">
+    <path d="M 88 74 h 26 v 36 l -13 -13 l -13 13 z" fill="#e5b567"/>
+    <text x="130" y="106" font-size="30" font-weight="700" letter-spacing="-0.5" fill="#f0ebe4">Chatcurso</text>
+
+    <text x="88" y="272" font-size="62" font-weight="800" letter-spacing="-2" fill="#f0ebe4">Everything you learned from an AI,</text>
+    <text x="88" y="348" font-size="62" font-weight="800" letter-spacing="-2" fill="#f0ebe4">still there in a month.</text>
+
+    <rect x="88" y="392" width="104" height="7" fill="#e5b567"/>
+
+    <text x="88" y="462" font-size="27" font-weight="500" fill="#a89fb2">Captures ChatGPT, Claude and Gemini. Spaced repetition.</text>
+    <text x="88" y="502" font-size="27" font-weight="500" fill="#a89fb2">No account, no server, no network calls.</text>
+
+    <text x="88" y="576" font-size="23" font-weight="650" fill="#e5b567">Try it in the browser: xinyunzhang5.github.io/Chatcurso</text>
+  </g>
+</svg>

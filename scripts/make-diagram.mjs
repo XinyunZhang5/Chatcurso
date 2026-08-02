@@ -186,9 +186,50 @@ function render(t) {
 `
 }
 
+/**
+ * The repository's social preview: the card that appears when the link is
+ * pasted into X, Slack, Discord, or anywhere else that unfurls a URL. GitHub
+ * wants 1280x640, and it is usually viewed at a third of that, so nothing
+ * smaller than the subtitle is worth putting on it.
+ *
+ * Upload it under Settings, General, Social preview. There is no API for it.
+ */
+function socialPreview() {
+  const t = THEMES.dark
+  const w = 1280
+  const h = 640
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Chatcurso: everything you learned from an AI, still there in a month.">
+  <defs>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="13" cy="13" r="1.5" fill="#ffffff" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="${w}" height="${h}" fill="${t.bg}"/>
+  <rect width="${w}" height="${h}" fill="url(#dots)"/>
+  <g font-family="${FONT}">
+    <path d="M 88 74 h 26 v 36 l -13 -13 l -13 13 z" fill="${t.accent}"/>
+    <text x="130" y="106" font-size="30" font-weight="700" letter-spacing="-0.5" fill="${t.ink}">Chatcurso</text>
+
+    <text x="88" y="272" font-size="62" font-weight="800" letter-spacing="-2" fill="${t.ink}">Everything you learned from an AI,</text>
+    <text x="88" y="348" font-size="62" font-weight="800" letter-spacing="-2" fill="${t.ink}">still there in a month.</text>
+
+    <rect x="88" y="392" width="104" height="7" fill="${t.accent}"/>
+
+    <text x="88" y="462" font-size="27" font-weight="500" fill="${t.muted}">Captures ChatGPT, Claude and Gemini. Spaced repetition.</text>
+    <text x="88" y="502" font-size="27" font-weight="500" fill="${t.muted}">No account, no server, no network calls.</text>
+
+    <text x="88" y="576" font-size="23" font-weight="650" fill="${t.accent}">Try it in the browser: xinyunzhang5.github.io/Chatcurso</text>
+  </g>
+</svg>
+`
+}
+
 await mkdir(OUT, { recursive: true })
 for (const [name, theme] of Object.entries(THEMES)) {
   const file = resolve(OUT, `capture-${name}.svg`)
   await writeFile(file, render(theme))
   console.log(`  docs/capture-${name}.svg`)
 }
+await writeFile(resolve(OUT, 'social-preview.svg'), socialPreview())
+console.log('  docs/social-preview.svg')
