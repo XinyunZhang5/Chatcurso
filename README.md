@@ -22,7 +22,7 @@ Everything sits in IndexedDB on your own machine, which is also why it works wit
 
 ## Try it without installing anything
 
-### [xinyunzhang5.github.io/Chatcurso](https://xinyunzhang5.github.io/Chatcurso/)
+### [xinyunzhang5.github.io/Chatcurso(Demo)](https://xinyunzhang5.github.io/Chatcurso/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/capture-dark.svg">
