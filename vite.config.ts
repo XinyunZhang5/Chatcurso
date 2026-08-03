@@ -23,6 +23,12 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: false,
     target: 'chrome114',
+    // Vite's modulepreload polyfill fetches the page's own chunks. It is
+    // same-origin and harmless, but it is also the only fetch() that would
+    // otherwise appear in the bundle, and Chrome 114 supports modulepreload
+    // natively. Dropping it keeps "makes no network requests" literally true
+    // and auditable with a grep.
+    modulePreload: { polyfill: false },
     rollupOptions: {
       input: {
         sidepanel: resolve(import.meta.dirname, 'sidepanel.html'),
