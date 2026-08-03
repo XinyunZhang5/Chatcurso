@@ -6,6 +6,7 @@ import {
   MagnifyingGlass,
   Moon,
   Scissors,
+  SlidersHorizontal,
   Sun,
   Tag,
   X,
@@ -18,6 +19,7 @@ import { ClipsView } from './ClipsView'
 import { ReviewView } from './ReviewView'
 import { TagsView } from './TagsView'
 import { SearchView } from './SearchView'
+import { SettingsView } from './SettingsView'
 import { DataPanel } from './DataPanel'
 
 const VIEWS: { id: NotebookView; label: string; icon: typeof Books }[] = [
@@ -25,6 +27,7 @@ const VIEWS: { id: NotebookView; label: string; icon: typeof Books }[] = [
   { id: 'clips', label: 'Clippings', icon: Scissors },
   { id: 'review', label: 'Review', icon: CardsThree },
   { id: 'tags', label: 'Tags', icon: Tag },
+  { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
 ]
 
 function readHash(): NotebookView {
@@ -169,6 +172,8 @@ export function Notebook() {
             <ClipsView tagFilter={tagFilter} />
           ) : view === 'review' ? (
             <ReviewView />
+          ) : view === 'settings' ? (
+            <SettingsView />
           ) : (
             <TagsView
               onPick={(tag) => {

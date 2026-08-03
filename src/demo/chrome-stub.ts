@@ -62,6 +62,15 @@ const stub = {
     },
   },
 
+  // Card generation is the extension's one opt-in network feature. The demo
+  // answers "not granted" and refuses to grant, so the settings page renders
+  // its real off state and no visitor can point this page at an API.
+  permissions: {
+    contains: async () => false,
+    request: async () => false,
+    remove: async () => {},
+  },
+
   tabs: {
     // A tab that is not on the captured thread, so jumpToMessage takes its
     // navigate-then-retry path and lands on the message a moment later.

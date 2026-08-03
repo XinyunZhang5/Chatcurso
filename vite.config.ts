@@ -23,6 +23,9 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: false,
     target: 'chrome114',
+    // Read by scripts/audit-network.mjs to tell static imports from dynamic
+    // ones, then deleted; it is a build artifact, not part of the extension.
+    manifest: true,
     // Vite's modulepreload polyfill fetches the page's own chunks. It is
     // same-origin and harmless, but it is also the only fetch() that would
     // otherwise appear in the bundle, and Chrome 114 supports modulepreload

@@ -8,17 +8,17 @@
 [![Live demo](https://img.shields.io/badge/live_demo-try_it_in_the_browser-9a6a22?style=flat-square)](https://xinyunzhang5.github.io/Chatcurso/)
 ![Chrome](https://img.shields.io/badge/Chrome-Manifest_V3-211d26?style=flat-square&logo=googlechrome&logoColor=white)
 ![Local only](https://img.shields.io/badge/storage-IndexedDB,_local_only-211d26?style=flat-square)
-![No network](https://img.shields.io/badge/network_calls-zero-211d26?style=flat-square)
+![No network](https://img.shields.io/badge/network-off_by_default-211d26?style=flat-square)
 ![React](https://img.shields.io/badge/React_19-TypeScript-211d26?style=flat-square&logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/vitest-45_passing-211d26?style=flat-square&logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/vitest-70_passing-211d26?style=flat-square&logo=vitest&logoColor=white)
 ![MIT](https://img.shields.io/badge/License-MIT-211d26?style=flat-square)
 
 </div>
 
 You ask an AI something good, get a good answer, and never see it again. Chatcurso keeps the whole
 thread, lets you clip anything else you read on the web, and turns both into review cards on an SM-2
-schedule. It is an extension, not a service: no account, no server, and no `fetch` to anywhere.
-Everything sits in IndexedDB on your own machine, which is also why it works with the network off.
+schedule. It is an extension, not a service: no account, no server, and nothing uploaded. Everything sits in
+IndexedDB on your own machine, which is also why it works with the network off.
 
 ## Try it without installing anything
 
@@ -62,11 +62,35 @@ two sites can never collide and re-capturing a thread updates it in place.
 | **Clip** | Any selected text on any page, from the context menu or `Alt+Shift+C` |
 | **Search** | Offline full text across messages and clips, filtered by source, role, tag or star |
 | **Cards** | Question-and-answer or cloze, built from a message, a clip, or typed by hand |
+| **Suggest** | Picks out the numbers, identifiers and repeated terms worth hiding, by shape rather than by model |
 | **Review** | SM-2 scheduling with four grades, all arithmetic, no model and no network |
 | **Organise** | Stars, tags, per-item notes, renameable threads, archive |
 | **Get out** | JSON backup and restore, plus Markdown export |
 
 Anything captured by v0.1 is imported automatically the first time v0.2 runs.
+
+## About the network
+
+The extension declares no remote hosts, and **the code it loads by default contains no network API
+at all** — not `fetch`, not `XMLHttpRequest`, not a WebSocket. That is checked on every build rather
+than asserted:
+
+```bash
+npm run audit:network
+```
+
+The script walks the static import graph from every entry point and fails if a network call appears
+anywhere the browser loads without your say-so. Try it with a `fetch` pasted into the build and it
+exits non-zero.
+
+There is exactly one exception, and it is off until you turn it on. **Card generation** will read a
+thread and draft cards from it using *your own* Anthropic API key. It is opt-in three times over:
+the key is blank by default, `api.anthropic.com` is an `optional_host_permission` that is requested
+only when you ask, and the code that talks to the API lives in a chunk that is not downloaded until
+you use it. The audit reports that chunk separately, so you can see exactly what it is.
+
+Everything else keeps working with it switched off, including the blank suggestions above, which are
+string matching over text you already have.
 
 ## Install
 
@@ -117,7 +141,8 @@ src/
   background/     the service worker: owns writes, context menu, legacy migration
   content/        per-site capture
     adapters/     chatgpt, claude, gemini, each with its selector block
-  lib/            db (Dexie), store, search, tokenize, sm2, transfer, migrate, types
+  lib/            db (Dexie), store, search, tokenize, sm2, candidates, transfer, migrate, types
+                  generate.ts is the one network-touching file, loaded on demand only
   demo/           the public demo: chrome stub, sample corpus, landing page
   ui/
     sidepanel/    conversation list and search hits, beside the page
@@ -132,7 +157,7 @@ scripts/         build, icon and diagram generators
 npm run dev        # watch build into dist/
 npm run demo       # the demo site on a dev server, with sample data
 npm run test       # vitest
-npm run check      # typecheck, tests, extension build, demo build
+npm run check      # typecheck, tests, build, network audit, demo build
 ```
 
 `npm run demo` doubles as the design harness. The `chrome.*` stub and the sample corpus live in
@@ -141,7 +166,7 @@ the extension or re-capturing real threads.
 
 The data-layer tests run against `fake-indexeddb` rather than a mocked database, so migrations,
 scheduling, tokenizing and store writes are exercised for real. Only the `chrome.*` surface is
-stubbed. 45 tests across 4 files.
+stubbed. 70 tests across 6 files.
 
 The README artwork is generated, not drawn: `npm run diagram` and `npm run icons` re-emit the SVGs
 and the PNG icons from the palette in `src/ui/theme.css`, so a colour change is one edit rather than
@@ -151,15 +176,19 @@ a hunt through coordinates.
 
 `storage` and `unlimitedStorage` for the corpus, `sidePanel` for the panel, `contextMenus` for the
 clipper, and `tabs`, `activeTab` and `scripting` for jump-to-message. Host permissions are limited to
-`chatgpt.com`, `chat.openai.com`, `claude.ai` and `gemini.google.com`. There are no other hosts,
-because there is nothing to talk to.
+`chatgpt.com`, `chat.openai.com`, `claude.ai` and `gemini.google.com`.
+
+`api.anthropic.com` is declared as an **optional** host permission, so a default install never holds
+it. Chrome asks the first time you enable card generation, and Settings can hand it back.
 
 ## Limits
 
 - Chrome only, and only the four sites above.
 - Capture depends on site markup. When a site rewrites its DOM, that adapter's selector block needs
   updating.
-- There is no sync. A backup file is the sync story.
+- There is no sync. A backup file is the sync story, and it deliberately excludes your API key.
+- Card generation costs whatever your own key costs. The model writes drafts; grading them is still
+  your job, which is the part that does the remembering.
 
 ## License
 

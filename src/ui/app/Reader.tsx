@@ -7,8 +7,10 @@ import {
   DownloadSimple,
   NotePencil,
   Selection,
+  Sparkle,
 } from '@phosphor-icons/react'
 import {
+  createCard,
   deleteConversation,
   listMessages,
   renameConversation,
@@ -17,6 +19,8 @@ import {
   setStarred,
   setTags,
 } from '@/lib/store'
+import { hasApiPermission, loadSettings, type Settings } from '@/lib/settings'
+import { clozeCandidates, type Candidate } from '@/lib/candidates'
 import { makeCloze } from '@/lib/sm2'
 import { conversationToMarkdown, download, slugify } from '@/lib/transfer'
 import { SOURCE_LABEL, type Conversation, type Message } from '@/lib/types'
@@ -44,6 +48,56 @@ export function Reader({ conversation }: { conversation: Conversation }) {
     [] as Message[],
     [conversation.id],
   )
+
+  // Card generation is opt-in and off by default, so the button only exists
+  // once there is a key and a granted host permission behind it.
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [generateStatus, setGenerateStatus] = useState<string | null>(null)
+
+  useEffect(() => {
+    void Promise.all([loadSettings(), hasApiPermission()]).then(([loaded, granted]) => {
+      setSettings(loaded.apiKey.trim() && granted ? loaded : null)
+    })
+  }, [])
+
+  const generate = () => {
+    if (!settings || generating) return
+    setGenerating(true)
+    setGenerateStatus('Reading the thread…')
+
+    void (async () => {
+      try {
+        // Dynamic: this is the only import that pulls in network code, and it
+        // stays out of the bundle until someone actually asks for it.
+        const { generateCards } = await import('@/lib/generate')
+        const result = await generateCards(settings, { title: conversation.title, messages })
+
+        for (const card of result.cards) {
+          await createCard({
+            kind: card.kind,
+            front: card.front,
+            back: card.back,
+            originType: 'message',
+            originId: conversation.id,
+            tags: [...new Set([...conversation.tags, ...card.tags])],
+          })
+        }
+
+        const drafted = `Drafted ${result.cards.length} ${result.cards.length === 1 ? 'card' : 'cards'} with ${result.model}.`
+        setGenerateStatus(
+          result.truncated
+            ? `${drafted} The thread was long, so only the later turns were sent.`
+            : drafted,
+        )
+      } catch (err: unknown) {
+        setGenerateStatus(err instanceof Error ? err.message : 'Card generation failed.')
+      } finally {
+        setGenerating(false)
+        setTimeout(() => setGenerateStatus(null), 8000)
+      }
+    })()
+  }
 
   const exportMarkdown = () => {
     download(
@@ -97,6 +151,18 @@ export function Reader({ conversation }: { conversation: Conversation }) {
                 Original
               </a>
             )}
+            {settings && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={generating || !messages.length}
+                title="Send this thread to your own API key and draft cards from it"
+                onClick={generate}
+              >
+                <Sparkle size={14} />
+                {generating ? 'Drafting…' : 'Draft cards'}
+              </button>
+            )}
             <button type="button" className="btn btn-ghost" onClick={exportMarkdown}>
               <DownloadSimple size={14} />
               Markdown
@@ -115,6 +181,12 @@ export function Reader({ conversation }: { conversation: Conversation }) {
             />
           </div>
         </div>
+
+        {generateStatus && (
+          <p className="rounded-card border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+            {generateStatus}
+          </p>
+        )}
 
         {showMeta && (
           <div className="panel flex flex-col gap-3 p-3">
@@ -136,8 +208,15 @@ export function Reader({ conversation }: { conversation: Conversation }) {
         <SkeletonRows count={3} />
       ) : (
         <div className="flex flex-col gap-4">
-          {messages.map((message) => (
-            <Turn key={message.id} message={message} conversationTags={conversation.tags} />
+          {messages.map((message, i) => (
+            <Turn
+              key={message.id}
+              message={message}
+              conversationTags={conversation.tags}
+              // The turn before an answer is the question it answers, which is
+              // what tells the blank suggester which terms the exchange is about.
+              context={i > 0 ? messages[i - 1].text : ''}
+            />
           ))}
         </div>
       )}
@@ -148,14 +227,17 @@ export function Reader({ conversation }: { conversation: Conversation }) {
 function Turn({
   message,
   conversationTags,
+  context,
 }: {
   message: Message
   conversationTags: string[]
+  context: string
 }) {
   const bodyRef = useRef<HTMLParagraphElement>(null)
   const [draft, setDraft] = useState<CardDraft | null>(null)
   const [showMeta, setShowMeta] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [suggestions, setSuggestions] = useState<Candidate[] | null>(null)
 
   const mine = message.role === 'user'
 
@@ -240,6 +322,20 @@ function Turn({
         </button>
         <button
           type="button"
+          className="btn btn-ghost"
+          data-active={Boolean(suggestions)}
+          title="Pick out terms worth hiding, without a model"
+          onClick={() =>
+            setSuggestions(
+              suggestions ? null : clozeCandidates(message.text, { context, limit: 10 }),
+            )
+          }
+        >
+          <Sparkle size={13} />
+          Suggest blanks
+        </button>
+        <button
+          type="button"
           className="btn btn-ghost ml-auto"
           onClick={() => setShowMeta((v) => !v)}
         >
@@ -247,6 +343,44 @@ function Turn({
           {message.note || message.tags.length ? 'Note added' : 'Note'}
         </button>
       </div>
+
+      {suggestions && (
+        <div className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
+          {suggestions.length ? (
+            <>
+              <span className="text-[11px] text-faint">
+                Pick one to hide it. Found by matching shapes and repetition, not by a model.
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestions.map((candidate) => (
+                  <button
+                    key={`${candidate.start}-${candidate.text}`}
+                    type="button"
+                    className="pill"
+                    onClick={() => {
+                      setDraft({
+                        kind: 'cloze',
+                        front: makeCloze(message.text, candidate.text),
+                        back: candidate.text,
+                        originType: 'message',
+                        originId: message.id,
+                        tags: [...new Set([...conversationTags, ...message.tags])],
+                      })
+                      setSuggestions(null)
+                    }}
+                  >
+                    {candidate.text}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <span className="text-[11px] text-faint">
+              Nothing here has the shape of a fact worth hiding. Select the words yourself instead.
+            </span>
+          )}
+        </div>
+      )}
 
       {showMeta && (
         <div className="flex flex-col gap-3 border-t border-line p-3">

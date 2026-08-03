@@ -25,7 +25,7 @@ export interface ClipRequest {
   url: string
 }
 
-export type NotebookView = 'library' | 'clips' | 'review' | 'tags'
+export type NotebookView = 'library' | 'clips' | 'review' | 'tags' | 'settings'
 
 export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
   return (
