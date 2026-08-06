@@ -1,7 +1,7 @@
 {
   "name": "chatcurso",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local-first study notebook built from your AI conversations and web highlights.",
   "type": "module",
   "license": "MIT",
