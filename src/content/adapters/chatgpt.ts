@@ -1,4 +1,4 @@
-import { firstMatch, readText, type RawTurn, type SiteAdapter } from './types'
+import { firstMatch, readContent, type RawTurn, type SiteAdapter } from './types'
 
 /**
  * ---------------------------------------------------------------------------
@@ -32,12 +32,13 @@ export const chatgptAdapter: SiteAdapter = {
       if (role !== 'user' && role !== 'assistant') continue
 
       const body = firstMatch(el, SEL.body)
-      const text = readText(body) || readText(el)
+      const { text, md } = readContent(body ?? el)
       if (!text) continue
 
       turns.push({
         role,
         text,
+        md,
         externalId: el.getAttribute('data-message-id') ?? '',
         el,
       })

@@ -20,13 +20,34 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
 
+/**
+ * Checks rather than substrings.
+ *
+ * `fetch` is also an ordinary method name: KaTeX's parser calls
+ * `parser.fetch()` for its next token and declares `fetch(){…}` to do it, and a
+ * plain `includes('fetch(')` reported both as network calls. So the fetch check
+ * skips property access and method declarations, and looks only for the global
+ * being *called* — which is the thing that would actually reach the network.
+ */
 const NETWORK_APIS = [
-  'fetch(',
-  'XMLHttpRequest',
-  'new WebSocket',
-  'sendBeacon',
-  'EventSource',
-  'importScripts',
+  {
+    name: 'fetch',
+    test(source) {
+      for (const match of source.matchAll(/(?<![.\w$])fetch\s*\([^)]{0,200}\)\s*(\{)?/g)) {
+        // A `{` right after the argument list is a declaration, not a call.
+        if (!match[1]) return true
+      }
+      return false
+    },
+  },
+  // How a bundled SDK usually reaches it: the global is read off the window
+  // and called through a field, which the check above deliberately ignores.
+  { name: 'fetch', test: (s) => /(?:globalThis|window|self)\s*\.\s*fetch\b/.test(s) },
+  { name: 'XMLHttpRequest', test: (s) => /XMLHttpRequest/.test(s) },
+  { name: 'WebSocket', test: (s) => /new WebSocket/.test(s) },
+  { name: 'sendBeacon', test: (s) => /sendBeacon\s*\(/.test(s) },
+  { name: 'EventSource', test: (s) => /new EventSource/.test(s) },
+  { name: 'importScripts', test: (s) => /importScripts\s*\(/.test(s) },
 ]
 
 const manifestPath = resolve(dist, '.vite/manifest.json')
@@ -91,7 +112,7 @@ let failed = false
 console.log('\n  Loaded by default:')
 for (const file of [...eager].sort()) {
   const source = await readFile(resolve(dist, file), 'utf8')
-  const hits = NETWORK_APIS.filter((api) => source.includes(api))
+  const hits = [...new Set(NETWORK_APIS.filter((api) => api.test(source)).map((api) => api.name))]
   if (hits.length) {
     failed = true
     console.log(`    FAIL  ${file}  ->  ${hits.join(', ')}`)
@@ -104,9 +125,7 @@ if (deferred.size) {
   console.log('\n  Loaded only when card generation is switched on:')
   for (const file of [...deferred].sort()) {
     const source = await readFile(resolve(dist, file), 'utf8')
-    const hits = NETWORK_APIS.filter((api) => source.includes(api))
-    // Trim the trailing paren off "fetch(" so the report reads cleanly.
-    const names = hits.map((api) => api.replace(/\($/, ''))
+    const names = [...new Set(NETWORK_APIS.filter((api) => api.test(source)).map((api) => api.name))]
     console.log(`    ${basename(file)}${names.length ? `  (uses ${names.join(', ')})` : ''}`)
   }
 }

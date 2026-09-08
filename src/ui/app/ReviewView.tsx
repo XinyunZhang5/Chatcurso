@@ -4,6 +4,7 @@ import { deleteCard, dueCards, recordReview, setCardSuspended } from '@/lib/stor
 import { describeInterval, GRADE_LABEL, parseCloze, schedule } from '@/lib/sm2'
 import type { Card, Grade } from '@/lib/types'
 import { EmptyState, TagList } from '../components/primitives'
+import { Markdown } from '../components/Markdown'
 
 const GRADES: Grade[] = [0, 1, 2, 3]
 
@@ -112,16 +113,18 @@ export function ReviewView() {
 
       <div className="panel flex min-h-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col justify-center gap-5 px-6 py-8">
-          <p className="prose-note text-center text-[15px] text-ink">
-            {cloze ? cloze.prompt : card.front}
-          </p>
+          <div className="text-[15px] text-ink">
+            <Markdown source={cloze ? cloze.prompt : card.front} />
+          </div>
 
           {revealed && (
             <div className="flex flex-col gap-3 border-t border-line pt-5">
               <span className="text-center text-[10.5px] font-semibold uppercase tracking-[0.07em] text-faint">
                 Answer
               </span>
-              <p className="prose-note text-center text-accent">{card.back}</p>
+              <div className="text-accent">
+                <Markdown source={card.back} />
+              </div>
             </div>
           )}
         </div>

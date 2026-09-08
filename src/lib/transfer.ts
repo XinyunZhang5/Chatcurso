@@ -1,4 +1,5 @@
 import { db, notifyChanged } from './db'
+import type { Exchange } from './exchange'
 import { SOURCE_LABEL } from './types'
 import type { Card, Clip, Conversation, Message } from './types'
 
@@ -83,29 +84,63 @@ export async function importBackup(raw: unknown): Promise<ImportResult> {
 
 // ---------------------------------------------------------------- markdown --
 
-export function conversationToMarkdown(conversation: Conversation, messages: Message[]): string {
-  const lines: string[] = []
-  lines.push(`# ${conversation.title}`, '')
+const TAG_OPEN = '`'
+const TAG_JOIN = '` `'
 
-  const meta = [
-    `Source: ${SOURCE_LABEL[conversation.source]}`,
-    `Captured: ${new Date(conversation.createdAt).toISOString().slice(0, 10)}`,
-  ]
-  if (conversation.url) meta.push(`Link: ${conversation.url}`)
-  if (conversation.tags.length) meta.push(`Tags: ${conversation.tags.join(', ')}`)
-  lines.push(meta.map((m) => `> ${m}`).join('\n'), '')
+export function conversationToMarkdown(conversation: Conversation, messages: Message[]): string {
+  const lines = [`# ${conversation.title}`, '', ...meta(conversation)]
 
   if (conversation.note.trim()) {
     lines.push('## My notes', '', conversation.note.trim(), '')
   }
+  lines.push(...turns([...messages].sort((a, b) => a.seq - b.seq)))
 
-  for (const m of [...messages].sort((a, b) => a.seq - b.seq)) {
+  return join(lines)
+}
+
+/**
+ * One question and its answer, on their own.
+ *
+ * A thread is captured whole, but the whole thread is rarely what you want to
+ * hand to someone or paste into your own notes — that is usually the single
+ * exchange you were reading when you reached for the button.
+ */
+export function exchangeToMarkdown(conversation: Conversation, exchange: Exchange): string {
+  const title = exchange.question ? shorten(exchange.question.text) : conversation.title
+  return join([`# ${title}`, '', ...meta(conversation), ...turns(exchange.messages)])
+}
+
+function meta(conversation: Conversation): string[] {
+  const rows = [
+    `Source: ${SOURCE_LABEL[conversation.source]}`,
+    `Captured: ${new Date(conversation.createdAt).toISOString().slice(0, 10)}`,
+  ]
+  if (conversation.url) rows.push(`Link: ${conversation.url}`)
+  if (conversation.tags.length) rows.push(`Tags: ${conversation.tags.join(', ')}`)
+  return [rows.map((row) => `> ${row}`).join('\n'), '']
+}
+
+/**
+ * Turns keep the Markdown they were captured as, so a formula leaves here as
+ * the `$…$` it was written in and lands in your own notes as a formula again.
+ */
+function turns(messages: Message[]): string[] {
+  const lines: string[] = []
+  for (const m of messages) {
     lines.push(m.role === 'user' ? '## Me' : `## ${SOURCE_LABEL[m.source]}`, '')
-    lines.push(m.text, '')
+    lines.push(m.md || m.text, '')
     if (m.note.trim()) lines.push(`> **Note:** ${m.note.trim()}`, '')
-    if (m.tags.length) lines.push(`\`${m.tags.join('` `')}\``, '')
+    if (m.tags.length) lines.push(TAG_OPEN + m.tags.join(TAG_JOIN) + TAG_OPEN, '')
   }
+  return lines
+}
 
+function shorten(s: string, max = 72): string {
+  const flat = s.replace(/\s+/g, ' ').trim()
+  return flat.length <= max ? flat : flat.slice(0, max).trimEnd() + '…'
+}
+
+function join(lines: string[]): string {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
 }
 
@@ -115,7 +150,7 @@ export function clipsToMarkdown(clips: Clip[]): string {
     lines.push(`## ${c.pageTitle || 'Untitled'}`, '')
     lines.push(`> ${c.url}`, '')
     lines.push(
-      c.text
+      (c.md || c.text)
         .split('\n')
         .map((l) => `> ${l}`)
         .join('\n'),

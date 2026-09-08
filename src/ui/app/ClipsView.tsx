@@ -13,6 +13,7 @@ import {
   TagEditor,
   TimeAgo,
 } from '../components/primitives'
+import { Markdown } from '../components/Markdown'
 import { NoteField } from './Reader'
 
 /** Text you highlighted anywhere on the web, saved deliberately. */
@@ -161,12 +162,26 @@ function ClipDetail({ clip }: { clip: Clip }) {
         </div>
       </header>
 
-      <blockquote
-        className="prose-note rounded-panel bg-surface px-4 py-3 text-ink"
-        style={{ borderLeft: '2px solid var(--color-accent)' }}
+      {clip.excerpt && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-faint">
+            What you highlighted
+          </span>
+          <blockquote
+            className="rounded-panel bg-surface px-4 py-3 text-ink"
+            style={{ borderLeft: '2px solid var(--color-accent)' }}
+          >
+            <Markdown source={clip.excerpt} />
+          </blockquote>
+        </div>
+      )}
+
+      <div
+        className="rounded-panel bg-surface px-4 py-3 text-ink"
+        style={clip.excerpt ? undefined : { borderLeft: '2px solid var(--color-accent)' }}
       >
-        {clip.text}
-      </blockquote>
+        <Markdown source={clip.md || clip.text} />
+      </div>
 
       <div className="panel flex flex-col gap-3 p-3">
         <TagEditor

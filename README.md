@@ -10,7 +10,7 @@
 ![Local only](https://img.shields.io/badge/storage-IndexedDB,_local_only-211d26?style=flat-square)
 ![No network](https://img.shields.io/badge/network-off_by_default-211d26?style=flat-square)
 ![React](https://img.shields.io/badge/React_19-TypeScript-211d26?style=flat-square&logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/vitest-70_passing-211d26?style=flat-square&logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/vitest-104_passing-211d26?style=flat-square&logo=vitest&logoColor=white)
 ![MIT](https://img.shields.io/badge/License-MIT-211d26?style=flat-square)
 
 </div>

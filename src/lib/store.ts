@@ -1,12 +1,15 @@
 import { db, notifyChanged } from './db'
+import { markdownToPlain } from './markdown'
 import { conversationKey, conversationUrl } from './sources'
-import { makeTitle, normalizeText, tokenize } from './tokenize'
+import { makeTitle, normalizeMarkdown, normalizeText, tokenize } from './tokenize'
 import type { Card, Clip, Conversation, Grade, Message, Role, SourceId } from './types'
 
 /** A turn as scraped by a content-script adapter, before it becomes a Message. */
 export interface CapturedTurn {
   role: Role
   text: string
+  /** The same turn as Markdown: headings, lists, code fences, `$…$` formulas. */
+  md?: string
   externalId: string
   /** Index of the turn within the thread, ascending from 0. */
   seq: number
@@ -49,8 +52,13 @@ export async function ingestConversation(payload: IngestPayload): Promise<Ingest
   const now = Date.now()
 
   const turns = payload.turns
-    .map((t) => ({ ...t, text: normalizeText(t.text) }))
-    .filter((t) => t.text.length > 0)
+    .map((t) => {
+      const md = normalizeMarkdown(t.md)
+      // The flat copy is derived from the Markdown when there is any, so search
+      // and snippets never see a stray fence or a half-written `**`.
+      return { ...t, md, text: normalizeText(md ? markdownToPlain(md) : t.text) }
+    })
+    .filter((t) => t.text.length > 0 || t.md.length > 0)
 
   if (!turns.length) return { conversationId, inserted: 0, updated: 0 }
 
@@ -75,6 +83,7 @@ export async function ingestConversation(payload: IngestPayload): Promise<Ingest
       role: turn.role,
       externalId: turn.externalId,
       text: turn.text,
+      md: turn.md,
       seq: turn.seq,
       // Keep the first-seen timestamp: it is the closest thing we have to
       // "when did I actually ask this".
@@ -123,17 +132,25 @@ export async function ingestConversation(payload: IngestPayload): Promise<Ingest
 
 export async function addClip(input: {
   text: string
+  md?: string
+  excerpt?: string
   pageTitle: string
   url: string
   note?: string
   tags?: string[]
 }): Promise<Clip | null> {
-  const text = normalizeText(input.text)
+  const md = normalizeMarkdown(input.md)
+  const text = normalizeText(md ? markdownToPlain(md) : input.text)
   if (!text) return null
+
+  const excerpt = normalizeMarkdown(input.excerpt)
 
   const clip: Clip = {
     id: uid(),
     text,
+    md,
+    // Only worth keeping when the clip grew past what was highlighted.
+    excerpt: excerpt && excerpt !== md ? excerpt : '',
     pageTitle: input.pageTitle || input.url,
     url: input.url,
     createdAt: Date.now(),

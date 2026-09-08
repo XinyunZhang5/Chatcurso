@@ -199,6 +199,13 @@ export async function seedSampleData(): Promise<void> {
 export interface ScriptedTurn {
   role: Role
   text: string
+  /**
+   * What the simulated page renders. The demo captures the turn back out of
+   * that rendered DOM rather than reading this string, so the formula, the
+   * list, and the code fence go through the same extraction the extension runs
+   * on a real page.
+   */
+  md?: string
   externalId: string
 }
 
@@ -240,6 +247,39 @@ export const SCRIPT: ScriptedTurn[][] = [
       role: 'assistant',
       externalId: 'live-a2',
       text: 'Judge a session by what you can retrieve a day later, not by how it felt at the time. The comfortable session and the productive session are frequently not the same session, and the gap between them is why fluency is such a persistent trap.\n\nA cheap check: at the end, close everything and write down what you learned from memory. Whatever you cannot produce is what the session did not actually teach you.',
+    },
+  ],
+  [
+    {
+      role: 'user',
+      externalId: 'live-q3',
+      text: 'I have A = U diag(5, 1, 0) V^T. Which of the four fundamental subspaces can I read straight off that, and what is rank(A)?',
+    },
+    {
+      role: 'assistant',
+      externalId: 'live-a3',
+      text: 'Everything you need is in the singular values. Rank is the number of non-zero singular values, so rank(A) = 2. The column space is spanned by u1 and u2, and the null space by v3.',
+      md: `Everything you need is in the singular values, so pull those out first.
+
+**Singular values:** \$\\sigma_1 = 5\$, \$\\sigma_2 = 1\$, \$\\sigma_3 = 0\$.
+
+1. **Rank.** The rank is the number of non-zero singular values, so \$\\operatorname{rank}(A) = 2\$ and \$A\$ is singular.
+2. **Column space.** \$\\operatorname{Col}(A) = \\operatorname{span}\\{u_1, u_2\\}\$ — the left singular vectors of the non-zero singular values. Anything \$A\$ can produce is orthogonal to \$u_3\$.
+3. **Null space.** \$\\operatorname{Null}(A) = \\operatorname{span}\\{v_3\\}\$, because \$Av_3 = \\sigma_3 u_3 = 0\$.
+
+In full, the decomposition acts on each right singular vector one at a time:
+
+\$\$
+A = \\sum_{i=1}^{3} \\sigma_i u_i v_i^{T}
+\$\$
+
+| | \$\\sigma_i\$ | contributes to |
+| --- | --- | --- |
+| \$i = 1\$ | 5 | \$\\operatorname{Col}(A)\$ |
+| \$i = 2\$ | 1 | \$\\operatorname{Col}(A)\$ |
+| \$i = 3\$ | 0 | \$\\operatorname{Null}(A)\$ |
+
+So the rank-1 pieces with \$\\sigma_i = 0\$ are exactly the ones that fall out, which is also what makes the truncated SVD the best low-rank approximation.`,
     },
   ],
 ]

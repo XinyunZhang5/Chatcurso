@@ -1,4 +1,4 @@
-import { collectOrdered, firstMatch, readText, type RawTurn, type SiteAdapter } from './types'
+import { collectOrdered, firstMatch, readContent, type RawTurn, type SiteAdapter } from './types'
 
 /**
  * ---------------------------------------------------------------------------
@@ -41,9 +41,9 @@ export const claudeAdapter: SiteAdapter = {
   readTurns(): RawTurn[] {
     const turns: RawTurn[] = []
     for (const { el, role } of collectOrdered(SEL.user, SEL.assistant)) {
-      const text = readText(firstMatch(el, SEL.body)) || readText(el)
+      const { text, md } = readContent(firstMatch(el, SEL.body) ?? el)
       if (!text) continue
-      turns.push({ role, text, externalId: idOf(el), el })
+      turns.push({ role, text, md, externalId: idOf(el), el })
     }
     return turns
   },

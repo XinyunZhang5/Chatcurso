@@ -260,6 +260,155 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  /*
+   * A captured turn, rendered from its Markdown.
+   *
+   * Turns keep their structure now — headings, lists, tables, fenced code, and
+   * KaTeX formulas — so this is the one place that has to lay real prose out.
+   * Spacing is tight on purpose: a thread is read in a side panel, not on a
+   * page, and the first line of an answer should be visible without scrolling.
+   */
+  .prose-md {
+    font-size: 14px;
+    line-height: 1.72;
+    overflow-wrap: anywhere;
+  }
+  .prose-md > *:first-child {
+    margin-top: 0;
+  }
+  .prose-md > *:last-child {
+    margin-bottom: 0;
+  }
+  .prose-md p,
+  .prose-md ul,
+  .prose-md ol,
+  .prose-md blockquote,
+  .prose-md pre,
+  .prose-md .md-scroll,
+  .prose-md .md-math-block {
+    margin: 0.62em 0;
+  }
+  .prose-md h1,
+  .prose-md h2,
+  .prose-md h3,
+  .prose-md h4,
+  .prose-md h5,
+  .prose-md h6 {
+    margin: 1.1em 0 0.45em;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .prose-md h1 { font-size: 1.3em; }
+  .prose-md h2 { font-size: 1.18em; }
+  .prose-md h3 { font-size: 1.07em; }
+  .prose-md h4,
+  .prose-md h5,
+  .prose-md h6 { font-size: 1em; }
+  .prose-md strong {
+    font-weight: 650;
+  }
+  .prose-md ul,
+  .prose-md ol {
+    padding-left: 1.5em;
+  }
+  .prose-md ul { list-style: disc; }
+  .prose-md ol { list-style: decimal; }
+  .prose-md li {
+    margin: 0.24em 0;
+  }
+  .prose-md li > ul,
+  .prose-md li > ol {
+    margin: 0.24em 0;
+  }
+  .prose-md li::marker {
+    color: var(--color-faint);
+  }
+  .prose-md blockquote {
+    padding-left: 0.85em;
+    border-left: 2px solid var(--color-line-strong);
+    color: var(--color-muted);
+  }
+  .prose-md code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--color-raised);
+  }
+  .prose-md pre {
+    position: relative;
+    padding: 0.72em 0.85em;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background: var(--color-raised);
+    overflow-x: auto;
+  }
+  .prose-md pre code {
+    padding: 0;
+    background: none;
+    font-size: 0.86em;
+    line-height: 1.6;
+    white-space: pre;
+  }
+  /* The language the answer was written in, kept as a corner label. */
+  .prose-md pre[data-lang]::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 0.35em;
+    right: 0.6em;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+  .prose-md hr {
+    margin: 1.1em 0;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .prose-md a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-md img {
+    max-width: 100%;
+    border-radius: var(--radius-chip);
+  }
+  /* Wide tables and long formulas scroll inside the turn, never past it. */
+  .md-scroll {
+    overflow-x: auto;
+  }
+  .prose-md table {
+    border-collapse: collapse;
+    font-size: 0.93em;
+  }
+  .prose-md th,
+  .prose-md td {
+    padding: 0.34em 0.66em;
+    border: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .prose-md th {
+    background: var(--color-raised);
+    font-weight: 600;
+  }
+  .md-math-block {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.15em 0;
+  }
+  /* KaTeX ships its own sizing; only the colour has to follow the theme. */
+  .prose-md .katex {
+    color: inherit;
+    font-size: 1.04em;
+  }
+  .prose-md .katex-display {
+    margin: 0;
+  }
+
   .prose-note code {
     font-family: var(--font-mono);
     font-size: 0.9em;

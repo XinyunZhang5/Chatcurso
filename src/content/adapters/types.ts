@@ -1,8 +1,12 @@
+import { domToMarkdown } from '@/lib/dom-markdown'
+import { markdownToPlain } from '@/lib/markdown'
 import type { Role, SourceId } from '@/lib/types'
 
 export interface RawTurn {
   role: Role
   text: string
+  /** The same turn as Markdown, formulas included. */
+  md: string
   /** The site's own message id, or '' when it does not expose one. */
   externalId: string
   el: HTMLElement
@@ -90,12 +94,25 @@ export function collectOrdered(
 }
 
 /**
- * Visible text of a rendered message. innerText is deliberate: it respects
- * line breaks and code-block layout the way the page displays them, which is
- * what you want back when you re-read the note later.
+ * A rendered message, as Markdown plus a flat copy for search.
+ *
+ * `innerText` alone is what used to come out of here, and it loses precisely
+ * the answers worth keeping: a KaTeX subscript is a separately positioned span,
+ * so `\sigma_1 = 5` came back as "σ" and "1" on their own lines. Walking the
+ * tree instead recovers the original TeX, and the list, table, and code
+ * structure around it — see src/lib/dom-markdown.ts.
  */
+export function readContent(el: Element | null | undefined): { text: string; md: string } {
+  if (!el) return { text: '', md: '' }
+  const md = domToMarkdown(el)
+  // innerText stays as the safety net: markup the walker does not recognise
+  // should degrade to the old behaviour rather than to nothing at all.
+  return { md, text: markdownToPlain(md) || readText(el) }
+}
+
+/** Visible text of a rendered message, the way the page lays it out. */
 export function readText(el: Element | null | undefined): string {
   if (!el) return ''
   const text = (el as HTMLElement).innerText ?? el.textContent ?? ''
-  return text.replace(/ /g, ' ').trim()
+  return text.replace(/\u00a0/g, ' ').trim()
 }

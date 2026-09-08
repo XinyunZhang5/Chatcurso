@@ -1,7 +1,9 @@
 import { externalConversationId } from '@/lib/sources'
-import { isRuntimeMessage, type RuntimeMessage } from '@/lib/protocol'
+import { isRuntimeMessage, type ClipRequest, type RuntimeMessage } from '@/lib/protocol'
+import { rangeToMarkdown } from '@/lib/dom-markdown'
 import type { CapturedTurn } from '@/lib/store'
-import { adapterFor, type SiteAdapter } from './adapters'
+import { SOURCE_LABEL } from '@/lib/types'
+import { adapterFor, type RawTurn, type SiteAdapter } from './adapters'
 import { highlight, hideClipButton, showClipButton, showToast } from './ui'
 
 /**
@@ -78,13 +80,14 @@ function start(site: SiteAdapter): void {
     const turns: CapturedTurn[] = raw.map((t, seq) => ({
       role: t.role,
       text: t.text,
+      md: t.md,
       externalId: t.externalId,
       seq,
     }))
 
     const fingerprint = `${externalId}|${turns.length}|${turns
       .map((t) => `${t.role}:${t.externalId || t.text.length}`)
-      .join(',')}|${turns.at(-1)?.text.length ?? 0}`
+      .join(',')}|${turns.at(-1)?.text.length ?? 0}|${turns.reduce((n, t) => n + (t.md?.length ?? 0), 0)}`
     if (fingerprint === lastFingerprint) return
     lastFingerprint = fingerprint
 
@@ -126,7 +129,7 @@ function start(site: SiteAdapter): void {
   window.addEventListener('popstate', schedule)
 
   schedule()
-  installSelectionClipper()
+  installSelectionClipper(site)
   installMessageHandler(site)
 
   console.info(`[Chatcurso] capturing ${site.id}`)
@@ -134,7 +137,7 @@ function start(site: SiteAdapter): void {
 
 // ------------------------------------------------------------ clip on select --
 
-function installSelectionClipper(): void {
+function installSelectionClipper(site: SiteAdapter): void {
   const update = () => {
     const selection = window.getSelection()
     const text = selection?.toString().trim() ?? ''
@@ -151,11 +154,10 @@ function installSelectionClipper(): void {
     }
 
     showClipButton(rect, () => {
+      const payload = collectClip(site)
+      if (!payload) return
       void chrome.runtime
-        .sendMessage({
-          type: 'chatcurso:clip',
-          payload: { text, pageTitle: document.title, url: location.href },
-        } satisfies RuntimeMessage)
+        .sendMessage({ type: 'chatcurso:clip', payload } satisfies RuntimeMessage)
         .catch(() => showToast('Chatcurso could not save that clip.'))
     })
   }
@@ -166,6 +168,58 @@ function installSelectionClipper(): void {
     if (e.shiftKey || e.key === 'Escape') setTimeout(update, 10)
   })
   document.addEventListener('scroll', hideClipButton, { passive: true, capture: true })
+}
+
+/**
+ * What a clip should contain.
+ *
+ * Highlighting a line of an answer is a request to keep *that answer*, so the
+ * clip is widened to the exchange the highlight sits in — the question and the
+ * reply to it, and nothing else from the thread. The highlight itself is kept
+ * alongside as the excerpt, so you can still see what caught your eye.
+ */
+function collectClip(site: SiteAdapter): ClipRequest | null {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null
+
+  const range = selection.getRangeAt(0)
+  const plain = selection.toString().trim()
+  const excerpt = rangeToMarkdown(range)
+  if (!plain && !excerpt) return null
+
+  const turns = site.readTurns()
+  const index = turns.findIndex((t) => t.el.contains(range.commonAncestorContainer))
+  const exchange = index >= 0 ? exchangeMarkdown(site, turns, index) : ''
+
+  return {
+    text: plain,
+    md: exchange || excerpt,
+    excerpt: exchange ? excerpt : '',
+    pageTitle: document.title,
+    url: location.href,
+  }
+}
+
+/** The one question and the one reply around a turn, as Markdown. */
+function exchangeMarkdown(site: SiteAdapter, turns: RawTurn[], index: number): string {
+  const turn = turns[index]
+
+  let question: RawTurn | null = turn.role === 'user' ? turn : null
+  for (let i = index - 1; !question && i >= 0; i--) {
+    if (turns[i].role === 'user') question = turns[i]
+  }
+
+  let answer: RawTurn | null = turn.role === 'assistant' ? turn : null
+  for (let i = index + 1; !answer && i < turns.length; i++) {
+    // Stop at the next question: an answer further down belongs to that one.
+    if (turns[i].role === 'user') break
+    answer = turns[i]
+  }
+
+  const parts: string[] = []
+  if (question) parts.push(`**Me**\n\n${question.md || question.text}`)
+  if (answer) parts.push(`**${SOURCE_LABEL[site.id]}**\n\n${answer.md || answer.text}`)
+  return parts.join('\n\n')
 }
 
 // ------------------------------------------------------------ jump to message --
@@ -181,6 +235,13 @@ function installMessageHandler(site: SiteAdapter): void {
         highlight(el)
       }
       sendResponse({ found: Boolean(el) })
+      return true
+    }
+
+    if (raw.type === 'chatcurso:collect-clip') {
+      // The worker cannot read a selection; it asks the page for one instead,
+      // so the context menu and the keyboard shortcut clip whole exchanges too.
+      sendResponse(collectClip(site))
       return true
     }
 
