@@ -23,6 +23,8 @@
     "@anthropic-ai/sdk": "^0.115.0",
     "@phosphor-icons/react": "^2.1.10",
     "dexie": "^4.0.11",
+    "katex": "^0.18.7",
+    "marked": "^18.0.12",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -33,6 +35,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
     "fake-indexeddb": "^6.2.5",
+    "happy-dom": "^20.14.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

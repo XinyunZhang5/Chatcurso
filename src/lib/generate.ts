@@ -159,7 +159,9 @@ export function buildTranscript(
 ): { transcript: string; truncated: boolean } {
   const lines = [...messages]
     .sort((a, b) => a.seq - b.seq)
-    .map((m) => `${m.role === 'user' ? 'Asked' : 'Answered'}: ${m.text}`)
+    // Markdown, so a formula reaches the model as TeX rather than as the
+    // flattened text search runs on.
+    .map((m) => `${m.role === 'user' ? 'Asked' : 'Answered'}: ${m.md || m.text}`)
 
   const full = `Thread: ${title}\n\n${lines.join('\n\n')}`
   if (full.length <= MAX_TRANSCRIPT_CHARS) return { transcript: full, truncated: false }

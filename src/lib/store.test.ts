@@ -31,6 +31,45 @@ function payload(overrides: Partial<IngestPayload> = {}): IngestPayload {
   }
 }
 
+describe('captured markdown', () => {
+  it('keeps the markdown and derives the flat copy from it', async () => {
+    await ingestConversation(
+      payload({
+        turns: [
+          {
+            role: 'user',
+            seq: 0,
+            externalId: 'm1',
+            text: '',
+            md: '奇异值：$\\sigma_1 = 5$',
+          },
+          {
+            role: 'assistant',
+            seq: 1,
+            externalId: 'm2',
+            text: '',
+            md: '1. **秩**：rank 为 2\n2. **零空间**：$v_3$',
+          },
+        ],
+      }),
+    )
+
+    const [question, answer] = await listMessages('chatgpt:thread-1')
+    expect(question.md).toBe('奇异值：$\\sigma_1 = 5$')
+    // Search and snippets read the flat copy, so no `**` or `$` may reach it.
+    expect(question.text).toBe('奇异值：\\sigma_1 = 5')
+    expect(answer.text).toBe('1. 秩：rank 为 2\n2. 零空间：v_3')
+    expect(answer.kw).toContain('rank')
+  })
+
+  it('still stores turns that only ever had flat text', async () => {
+    await ingestConversation(payload())
+    const [question] = await listMessages('chatgpt:thread-1')
+    expect(question.text).toBe('How does the ease factor work?')
+    expect(question.md).toBe('')
+  })
+})
+
 describe('ingestConversation', () => {
   it('stores turns under a namespaced conversation', async () => {
     const result = await ingestConversation(payload())

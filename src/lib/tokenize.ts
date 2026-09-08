@@ -55,6 +55,23 @@ export function normalizeText(s: string | null | undefined): string {
   return (s || '').replace(/[ \t ]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
 }
 
+/**
+ * The same tidy for Markdown, minus the part that would break it: indentation
+ * carries meaning here (nested lists, fenced code), so runs of spaces survive
+ * and only trailing whitespace goes — except the two spaces that mean a line
+ * break.
+ */
+export function normalizeMarkdown(s: string | null | undefined): string {
+  return (s || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/, (ws) => (ws === '  ' ? ws : '')))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 /** First line or so of a message, for use as a list title. */
 export function makeTitle(s: string, max = 72): string {
   const flat = (s || '').replace(/\s+/g, ' ').trim()

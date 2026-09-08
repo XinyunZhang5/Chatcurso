@@ -21,11 +21,13 @@ import {
 } from '@/lib/store'
 import { hasApiPermission, loadSettings, type Settings } from '@/lib/settings'
 import { clozeCandidates, type Candidate } from '@/lib/candidates'
+import { toExchanges, type Exchange } from '@/lib/exchange'
 import { makeCloze } from '@/lib/sm2'
-import { conversationToMarkdown, download, slugify } from '@/lib/transfer'
+import { conversationToMarkdown, download, exchangeToMarkdown, slugify } from '@/lib/transfer'
 import { SOURCE_LABEL, type Conversation, type Message } from '@/lib/types'
 import { useLive } from '../hooks'
 import { CardComposer, type CardDraft } from '../components/CardComposer'
+import { Markdown } from '../components/Markdown'
 import {
   DeleteButton,
   SkeletonRows,
@@ -207,20 +209,124 @@ export function Reader({ conversation }: { conversation: Conversation }) {
       {loading ? (
         <SkeletonRows count={3} />
       ) : (
-        <div className="flex flex-col gap-4">
-          {messages.map((message, i) => (
-            <Turn
-              key={message.id}
-              message={message}
-              conversationTags={conversation.tags}
-              // The turn before an answer is the question it answers, which is
-              // what tells the blank suggester which terms the exchange is about.
-              context={i > 0 ? messages[i - 1].text : ''}
+        <div className="flex flex-col gap-6">
+          {toExchanges(messages).map((exchange, i) => (
+            <ExchangeBlock
+              key={exchange.id}
+              exchange={exchange}
+              index={i}
+              conversation={conversation}
             />
           ))}
         </div>
       )}
     </article>
+  )
+}
+
+/**
+ * One question and the reply it got, with the actions that belong to the pair.
+ *
+ * The thread is still captured and stored whole, but a pair is the unit you
+ * actually work with: copying, exporting, or turning an answer into a card
+ * should carry the question that prompted it and nothing else from the thread.
+ */
+function ExchangeBlock({
+  exchange,
+  index,
+  conversation,
+}: {
+  exchange: Exchange
+  index: number
+  conversation: Conversation
+}) {
+  const [copied, setCopied] = useState(false)
+  const [draft, setDraft] = useState<CardDraft | null>(null)
+
+  const question = exchange.question
+  const answer = exchange.answers[0] ?? null
+  const body = (m: Message) => m.md || m.text
+
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 px-1">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-faint">
+          Q&amp;A {index + 1}
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-0.5">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            title="Copy this question and its answer as Markdown"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(exchangeToMarkdown(conversation, exchange))
+                .then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1400)
+                })
+            }}
+          >
+            <Copy size={13} />
+            {copied ? 'Copied' : 'Copy Q&A'}
+          </button>
+          {question && answer && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              title="One card: this question on the front, this answer on the back"
+              onClick={() =>
+                setDraft({
+                  kind: 'qa',
+                  front: body(question),
+                  back: body(answer),
+                  originType: 'message',
+                  originId: answer.id,
+                  tags: conversation.tags,
+                })
+              }
+            >
+              <CardsThree size={13} />
+              Card from Q&amp;A
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            title="Save just this exchange as a Markdown file"
+            onClick={() =>
+              download(
+                `${slugify(question ? question.text : conversation.title)}.md`,
+                exchangeToMarkdown(conversation, exchange),
+                'text/markdown',
+              )
+            }
+          >
+            <DownloadSimple size={13} />
+            Markdown
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {exchange.messages.map((message) => (
+          <Turn
+            key={message.id}
+            message={message}
+            conversationTags={conversation.tags}
+            // The question is what tells the blank suggester which terms this
+            // exchange is about.
+            context={question && question.id !== message.id ? question.text : ''}
+          />
+        ))}
+      </div>
+
+      {draft && (
+        <div className="panel p-3">
+          <CardComposer draft={draft} onClose={() => setDraft(null)} />
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -233,7 +339,7 @@ function Turn({
   conversationTags: string[]
   context: string
 }) {
-  const bodyRef = useRef<HTMLParagraphElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<CardDraft | null>(null)
   const [showMeta, setShowMeta] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -250,7 +356,9 @@ function Turn({
   }
 
   const copy = () => {
-    void navigator.clipboard.writeText(message.text).then(() => {
+    // The Markdown, not the flat text: pasting a formula back as `$\sigma_1$`
+    // is the difference between a note you can read later and one you cannot.
+    void navigator.clipboard.writeText(message.md || message.text).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1400)
     })
@@ -274,9 +382,9 @@ function Turn({
         </div>
       </div>
 
-      <p ref={bodyRef} className="prose-note px-4 py-2.5 text-ink">
-        {message.text}
-      </p>
+      <div ref={bodyRef} className="px-4 py-2.5 text-ink">
+        <Markdown source={message.md || message.text} />
+      </div>
 
       <div className="flex flex-wrap items-center gap-1 border-t border-line px-3 py-1.5">
         <button type="button" className="btn btn-ghost" onClick={copy}>
@@ -289,8 +397,8 @@ function Turn({
           onClick={() =>
             setDraft({
               kind: 'qa',
-              front: mine ? message.text : '',
-              back: mine ? '' : message.text,
+              front: mine ? message.md || message.text : '',
+              back: mine ? '' : message.md || message.text,
               originType: 'message',
               originId: message.id,
               tags: [...new Set([...conversationTags, ...message.tags])],

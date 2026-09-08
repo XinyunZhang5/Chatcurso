@@ -40,6 +40,11 @@ export interface Message {
   /** The site's own message id, when it exposes one. Used for jump-to-message. */
   externalId: string
   text: string
+  /**
+   * The turn as Markdown, with formulas back in their original `$…$` TeX.
+   * Optional because turns captured before v0.4 only ever had flat text.
+   */
+  md?: string
   /** Position within the conversation, ascending. */
   seq: number
   createdAt: number
@@ -55,6 +60,13 @@ export interface Message {
 export interface Clip {
   id: string
   text: string
+  /** The clip as Markdown, when the page gave us enough structure to keep. */
+  md?: string
+  /**
+   * What was actually highlighted, when the clip was widened to the whole
+   * exchange around it. Absent when the two are the same thing.
+   */
+  excerpt?: string
   pageTitle: string
   url: string
   createdAt: number

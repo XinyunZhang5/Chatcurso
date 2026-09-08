@@ -1,5 +1,5 @@
 import { migrateLegacyIfNeeded } from '@/lib/migrate'
-import { isRuntimeMessage, type RuntimeMessage } from '@/lib/protocol'
+import { isRuntimeMessage, type ClipRequest, type RuntimeMessage } from '@/lib/protocol'
 import { addClip, ingestConversation } from '@/lib/store'
 
 /**
@@ -51,8 +51,7 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
   }
 
   if (message.type === 'chatcurso:clip') {
-    const { text, pageTitle, url } = message.payload
-    addClip({ text, pageTitle, url })
+    addClip(message.payload)
       .then((clip) => {
         if (clip && sender.tab?.id) notifyTab(sender.tab.id, 'Clipped to Chatcurso')
         void flashBadge(clip ? '+1' : '')
@@ -78,17 +77,17 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== CLIP_MENU_ID) return
-  const text = info.selectionText?.trim()
-  if (!text) return
 
-  void addClip({
-    text,
-    pageTitle: tab?.title ?? '',
-    url: info.pageUrl ?? tab?.url ?? '',
-  }).then((clip) => {
+  void (async () => {
+    const request =
+      (tab?.id ? await collectFromTab(tab.id) : null) ??
+      fallbackClip(info.selectionText, tab?.title, info.pageUrl ?? tab?.url)
+    if (!request) return
+
+    const clip = await addClip(request)
     if (clip && tab?.id) notifyTab(tab.id, 'Clipped to Chatcurso')
-    void flashBadge('+1')
-  })
+    void flashBadge(clip ? '+1' : '')
+  })()
 })
 
 chrome.commands.onCommand.addListener((command, tab) => {
@@ -114,16 +113,21 @@ async function clipFromActiveTab(tab?: chrome.tabs.Tab): Promise<void> {
   if (!target?.id) return
 
   try {
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: target.id },
-      func: () => window.getSelection()?.toString() ?? '',
-    })
-    const text = String(result?.result ?? '').trim()
-    if (!text) {
+    // On a site we already run in, the content script hands back the whole
+    // exchange. Everywhere else, activeTab lets us read the plain selection.
+    let request = await collectFromTab(target.id)
+    if (!request) {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: target.id },
+        func: () => window.getSelection()?.toString() ?? '',
+      })
+      request = fallbackClip(String(result?.result ?? ''), target.title, target.url)
+    }
+    if (!request) {
       notifyTab(target.id, 'Select some text first.')
       return
     }
-    const clip = await addClip({ text, pageTitle: target.title ?? '', url: target.url ?? '' })
+    const clip = await addClip(request)
     if (clip) {
       notifyTab(target.id, 'Clipped to Chatcurso')
       void flashBadge('+1')
@@ -145,6 +149,33 @@ async function openNotebook(view?: string): Promise<void> {
     return
   }
   await chrome.tabs.create({ url })
+}
+
+/**
+ * Ask the page what is selected.
+ *
+ * Only the content script can see the DOM around a highlight, which is what
+ * turns a selection into the exchange it came from. Sites we do not run on, and
+ * a worker that woke before the script loaded, both just say nothing.
+ */
+async function collectFromTab(tabId: number): Promise<ClipRequest | null> {
+  try {
+    const reply = (await chrome.tabs.sendMessage(tabId, {
+      type: 'chatcurso:collect-clip',
+    } satisfies RuntimeMessage)) as ClipRequest | null | undefined
+    return reply?.text || reply?.md ? reply : null
+  } catch {
+    return null
+  }
+}
+
+function fallbackClip(
+  text: string | undefined,
+  pageTitle: string | undefined,
+  url: string | undefined,
+): ClipRequest | null {
+  const trimmed = text?.trim()
+  return trimmed ? { text: trimmed, pageTitle: pageTitle ?? '', url: url ?? '' } : null
 }
 
 // ----------------------------------------------------------------- feedback --

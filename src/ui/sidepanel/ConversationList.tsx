@@ -6,6 +6,7 @@ import { useLive } from '../hooks'
 import { jumpToMessage } from '../jump'
 import { CardComposer, type CardDraft } from '../components/CardComposer'
 import { SkeletonRows, SourceBadge, StarToggle, TimeAgo } from '../components/primitives'
+import { Markdown } from '../components/Markdown'
 
 /**
  * Threads, newest first, each expanding into its turns.
@@ -116,11 +117,15 @@ function TurnRow({
           <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-faint">
             {mine ? 'Me' : 'Reply'}
           </span>
-          <p
-            className={`mt-0.5 text-[12.5px] leading-snug text-ink ${expanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}
-          >
-            {message.text}
-          </p>
+          {expanded ? (
+            <div className="mt-0.5 text-[12.5px] text-ink">
+              <Markdown source={message.md || message.text} />
+            </div>
+          ) : (
+            <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-ink">
+              {message.text}
+            </p>
+          )}
         </button>
 
         <div className="flex flex-none flex-col items-center">
@@ -149,8 +154,8 @@ function TurnRow({
             onClick={() =>
               setDraft({
                 kind: 'qa',
-                front: mine ? message.text : '',
-                back: mine ? '' : message.text,
+                front: mine ? message.md || message.text : '',
+                back: mine ? '' : message.md || message.text,
                 originType: 'message',
                 originId: message.id,
                 tags: conversation.tags,
